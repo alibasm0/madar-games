@@ -1,0 +1,24 @@
+name: Publish game
+run-name: Publish ${{ inputs.game }}
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: Folder name under games
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GAME: ${{ inputs.game }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: env -u GH_TOKEN python3 tools/build.py
+      - run: |
+          TAG=$(cat out/tag)
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::$TAG is already published, raise the version"; exit 1; fi
+          gh release create "$TAG" out/files/* --title "$(cat out/title)" --notes-file out/notes --latest=false
